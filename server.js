@@ -30,7 +30,12 @@ async function connectDB() {
   await db.collection("submissions").createIndex({ formId: 1 });
   await db.collection("submissions").createIndex(
     { formId: 1, registerNo: 1 },
-    { unique: true, partialFilterExpression: { registerNo: { $exists: true, $type: "string" } } }
+    {
+      unique: true,
+      partialFilterExpression: {
+        registerNo: { $exists: true, $type: "string" },
+      },
+    }
   );
 
   console.log("MongoDB connected");
@@ -49,12 +54,6 @@ connectDB().catch((err) => {
   console.error("DB connection failed:", err);
   process.exit(1);
 });
-
-// =========================
-// SIMPLE DEMO AUTH HELPERS
-// =========================
-// For now this is simple backend login.
-// Later you can replace with Cognito / JWT properly.
 
 function createToken() {
   return crypto.randomBytes(12).toString("hex");
@@ -92,42 +91,43 @@ function requireAdmin(req, res, next) {
 // =========================
 
 const SW = new Set([
-  "i","me","my","we","our","you","your","he","she","it",
-  "they","their","what","which","who","this","that","these","those","am",
-  "is","are","was","were","be","been","have","has","had","do","does","did",
-  "will","would","could","should","a","an","the","and","but","or","if",
-  "in","on","at","to","for","of","with","by","from","as","so","very","just"
+  "i", "me", "my", "we", "our", "you", "your", "he", "she", "it",
+  "they", "their", "what", "which", "who", "this", "that", "these", "those", "am",
+  "is", "are", "was", "were", "be", "been", "have", "has", "had", "do", "does", "did",
+  "will", "would", "could", "should", "a", "an", "the", "and", "but", "or", "if",
+  "in", "on", "at", "to", "for", "of", "with", "by", "from", "as", "so", "very", "just"
 ]);
 
 const PW = [
-  "good","great","excellent","amazing","wonderful","fantastic",
-  "love","happy","best","awesome","perfect","helpful","easy","clean","fast",
-  "friendly","enjoy","nice","recommend","satisfied","outstanding","superb",
-  "pleasant","impressive","positive","efficient","smooth","brilliant","thank",
-  "thanks","better","well","like","glad","pleased","clear","useful"
+  "good", "great", "excellent", "amazing", "wonderful", "fantastic",
+  "love", "happy", "best", "awesome", "perfect", "helpful", "easy", "clean", "fast",
+  "friendly", "enjoy", "nice", "recommend", "satisfied", "outstanding", "superb",
+  "pleasant", "impressive", "positive", "efficient", "smooth", "brilliant", "thank",
+  "thanks", "better", "well", "like", "glad", "pleased", "clear", "useful"
 ];
 
 const NW = [
-  "bad","poor","terrible","worst","horrible","awful","hate","slow",
-  "difficult","hard","broken","issue","problem","fail","failed","error","bug",
-  "confusing","ugly","useless","disappointing","frustrating","annoying",
-  "waste","boring","negative","unfriendly","crash","complicated","dirty",
-  "expensive","rude","wrong","missing","never","cant","wont","worse",
-  "dislike","unclear","confuse","fast","speed","rushed","late","delay",
-  "skip","average","insufficient","poorly","fast", "too_fast", "speed", "rushed", "unclear", "poorly", "doubt", "boring",
-"late", "delay", "difficult", "complex", "skip", "insufficient", "average"
+  "bad", "poor", "terrible", "worst", "horrible", "awful", "hate", "slow",
+  "difficult", "hard", "broken", "issue", "problem", "fail", "failed", "error", "bug",
+  "confusing", "ugly", "useless", "disappointing", "frustrating", "annoying",
+  "waste", "boring", "negative", "unfriendly", "crash", "complicated", "dirty",
+  "expensive", "rude", "wrong", "missing", "never", "cant", "wont", "worse",
+  "dislike", "unclear", "confuse", "fast", "speed", "rushed", "late", "delay",
+  "skip", "average", "insufficient", "poorly", "fast", "too_fast", "speed", "rushed",
+  "unclear", "poorly", "doubt", "boring", "late", "delay", "difficult", "complex",
+  "skip", "insufficient", "average"
 ];
 
 function stem(w) {
   return w
-    .replace(/ing$/,"")
-    .replace(/tion$/,"")
-    .replace(/ness$/,"")
-    .replace(/ment$/,"")
-    .replace(/ly$/,"")
-    .replace(/ies$/,"y")
-    .replace(/ied$/,"y")
-    .replace(/ers?$/,"");
+    .replace(/ing$/, "")
+    .replace(/tion$/, "")
+    .replace(/ness$/, "")
+    .replace(/ment$/, "")
+    .replace(/ly$/, "")
+    .replace(/ies$/, "y")
+    .replace(/ied$/, "y")
+    .replace(/ers?$/, "");
 }
 
 function preprocess(text) {
@@ -167,6 +167,28 @@ function computeTFIDF(docs) {
   });
 
   return { tfidf, df };
+}
+
+function getRatingSignal(answers) {
+  let pos = 0;
+  let neg = 0;
+  let neu = 0;
+
+  if (!answers || typeof answers !== "object") {
+    return { pos, neg, neu };
+  }
+
+  Object.values(answers).forEach((v) => {
+    const num = Number(v);
+
+    if (!Number.isNaN(num)) {
+      if (num >= 4) pos += 1;
+      else if (num <= 2) neg += 1;
+      else neu += 1;
+    }
+  });
+
+  return { pos, neg, neu };
 }
 
 function classifyNB(vec, answers = {}) {
@@ -219,28 +241,6 @@ function extractSubmissionText(submission) {
   return parts.join(" ");
 }
 
-function getRatingSignal(answers) {
-  let pos = 0;
-  let neg = 0;
-  let neu = 0;
-
-  if (!answers || typeof answers !== "object") {
-    return { pos, neg, neu };
-  }
-
-  Object.values(answers).forEach((v) => {
-    const num = Number(v);
-
-    if (!Number.isNaN(num)) {
-      if (num >= 4) pos += 1;
-      else if (num <= 2) neg += 1;
-      else neu += 1;
-    }
-  });
-
-  return { pos, neg, neu };
-}
-
 function runNB(submissions) {
   const texts = submissions.map(extractSubmissionText);
   const processed = texts.map(preprocess);
@@ -288,9 +288,9 @@ function anonymizeSubmission(s) {
 }
 
 // =========================
-// DEMO SEED ROUTE (OPTIONAL)
+// SEED USERS
 // =========================
-// Run once if needed, then remove.
+
 app.post("/auth/seed-users", async (req, res) => {
   try {
     const usersCollection = db.collection("users");
@@ -357,7 +357,7 @@ app.post("/auth/login", async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
-        sessionToken: createToken(), // temporary dummy session token
+        sessionToken: createToken(),
       },
     });
   } catch (err) {
@@ -367,7 +367,7 @@ app.post("/auth/login", async (req, res) => {
 });
 
 // =========================
-// FACULTY / ADMIN ROUTES
+// FORMS CREATE
 // =========================
 
 app.post("/forms", requireUser, async (req, res) => {
@@ -425,10 +425,7 @@ app.post("/forms", requireUser, async (req, res) => {
 
 app.get("/forms/mine", requireUser, async (req, res) => {
   try {
-    const query =
-      req.user.role === "admin"
-        ? {}
-        : { ownerId: req.user.userId };
+    const query = req.user.role === "admin" ? {} : { ownerId: req.user.userId };
 
     const forms = await db
       .collection("forms")
@@ -465,10 +462,7 @@ app.get("/forms/:formId/analytics", requireUser, async (req, res) => {
       return res.status(404).json({ error: "Form not found" });
     }
 
-    if (
-      req.user.role !== "admin" &&
-      form.ownerId !== req.user.userId
-    ) {
+    if (req.user.role !== "admin" && form.ownerId !== req.user.userId) {
       return res.status(403).json({ error: "Not allowed" });
     }
 
@@ -544,8 +538,47 @@ app.get("/admin/forms/:formId/submissions", requireUser, requireAdmin, async (re
   }
 });
 
+app.post("/admin/create-faculty", requireUser, requireAdmin, async (req, res) => {
+  try {
+    const name = sanitizeText(req.body.name);
+    const email = sanitizeText(req.body.email).toLowerCase();
+    const password = sanitizeText(req.body.password);
+
+    if (!name || !email || !password) {
+      return res.status(400).json({ error: "Name, email and password are required" });
+    }
+
+    const existing = await db.collection("users").findOne({ email });
+    if (existing) {
+      return res.status(409).json({ error: "User already exists with this email" });
+    }
+
+    const result = await db.collection("users").insertOne({
+      name,
+      email,
+      password,
+      role: "faculty",
+      createdAt: new Date(),
+    });
+
+    res.json({
+      success: true,
+      message: "Faculty created successfully",
+      faculty: {
+        userId: String(result.insertedId),
+        name,
+        email,
+        role: "faculty",
+      },
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to create faculty" });
+  }
+});
+
 // =========================
-// PUBLIC STUDENT ROUTES
+// PUBLIC ROUTES
 // =========================
 
 app.get("/public/forms/:token", async (req, res) => {
@@ -603,9 +636,8 @@ app.post("/public/forms/:token/submit", async (req, res) => {
     const registerNo = sanitizeText(req.body.registerNo);
     const section = sanitizeText(req.body.section);
     const comment = sanitizeText(req.body.comment);
-    const answers = req.body.answers && typeof req.body.answers === "object"
-      ? req.body.answers
-      : {};
+    const answers =
+      req.body.answers && typeof req.body.answers === "object" ? req.body.answers : {};
 
     if (!studentName || !registerNo) {
       return res.status(400).json({ error: "Student name and register number required" });
@@ -644,7 +676,7 @@ app.post("/public/forms/:token/submit", async (req, res) => {
 });
 
 // =========================
-// HEALTH
+// DEBUG + HEALTH
 // =========================
 
 app.get("/health", async (req, res) => {
@@ -656,8 +688,6 @@ app.get("/health", async (req, res) => {
   }
 });
 
-// test add1
-
 app.get("/debug/users", async (req, res) => {
   try {
     const users = await db.collection("users").find({}).toArray();
@@ -667,46 +697,10 @@ app.get("/debug/users", async (req, res) => {
   }
 });
 
-// test add2
-app.post("/admin/create-faculty", requireUser, requireAdmin, async (req, res) => {
-  try {
-    const name = sanitizeText(req.body.name);
-    const email = sanitizeText(req.body.email).toLowerCase();
-    const password = sanitizeText(req.body.password);
+// =========================
+// START
+// =========================
 
-    if (!name || !email || !password) {
-      return res.status(400).json({ error: "Name, email and password are required" });
-    }
-
-    const existing = await db.collection("users").findOne({ email });
-    if (existing) {
-      return res.status(409).json({ error: "User already exists with this email" });
-    }
-
-    const result = await db.collection("users").insertOne({
-      name,
-      email,
-      password,
-      role: "faculty",
-      createdAt: new Date()
-    });
-
-    res.json({
-      success: true,
-      message: "Faculty created successfully",
-      faculty: {
-        userId: String(result.insertedId),
-        name,
-        email,
-        role: "faculty"
-      }
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Failed to create faculty" });
-  }
-});
-
-app.listen(5000, "0.0.0.0", () => {
-  console.log("Server running on port 5000");
+app.listen(5001, "0.0.0.0", () => {
+  console.log("Server running on port 5001");
 });
